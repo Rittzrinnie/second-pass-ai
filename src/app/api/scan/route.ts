@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { performScan } from "@/lib/scan-service";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { requestOrigin, resolveScanUrl } from "@/lib/url-safety";
+import { ScanRedirectError, requestOrigin, resolveScanUrl } from "@/lib/url-safety";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,9 +38,13 @@ export async function POST(req: Request) {
       userId: session?.user?.id || null,
       pageLimit: body.pageLimit ?? 1,
       kind: "public",
+      appOrigin: requestOrigin(req),
     });
     return NextResponse.json({ id: scan.id });
   } catch (error) {
+    if (error instanceof ScanRedirectError) {
+      return NextResponse.json({ error: error.message, code: "redirected" }, { status: 422 });
+    }
     return NextResponse.json({ error: error instanceof Error ? error.message : "The scan failed." }, { status: 500 });
   }
 }

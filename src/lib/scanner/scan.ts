@@ -3,6 +3,8 @@ import type { Browser, Page } from "playwright-core";
 import { runCustomChecks } from "@/lib/scanner/custom-checks";
 import type { RawFinding, Severity } from "@/lib/types";
 import { wcagFromTags } from "@/lib/wcag";
+import { ScanRedirectError, redirectProblem } from "@/lib/url-safety";
+import { DEMO_IMAGE_PATH, demoFixtureDocument, demoImage, matchDemoFixture } from "@/lib/scanner/demo-fixture";
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -32,6 +34,8 @@ export type ScanOptions = {
   dismissCookieBanner?: boolean;
   authCookie?: string | null;
   authHeader?: string | null;
+  /** Origin of this app for the current request. Used to recognise the built-in demo shop. */
+  appOrigin?: string | null;
 };
 
 async function dismissCookieBanner(page: Page) {
@@ -120,8 +124,28 @@ export async function scanUrl(
         await page.setExtraHTTPHeaders({ [name.trim()]: rest.join(":").trim() });
       }
     }
+    const fixtureVariant = matchDemoFixture(url, options.appOrigin);
+    const fixtureDocument = fixtureVariant ? demoFixtureDocument(fixtureVariant) : null;
+    if (fixtureDocument) {
+      // The app's own Lindenmarkt demo is served from the repo files, in process. The browser
+      // never makes a network request, so it works behind Deployment Protection.
+      const target = new URL(url);
+      const image = demoImage();
+      await page.route("**/*", async (route) => {
+        const requested = new URL(route.request().url());
+        if (requested.host === target.host && requested.pathname.replace(/\/+$/, "") === target.pathname.replace(/\/+$/, "")) {
+          await route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixtureDocument });
+        } else if (requested.host === target.host && requested.pathname === DEMO_IMAGE_PATH && image) {
+          await route.fulfill({ status: 200, contentType: "image/svg+xml", body: image });
+        } else {
+          await route.abort();
+        }
+      });
+    }
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     await page.locator("main").first().waitFor({ timeout: 15000 }).catch(() => undefined);
+    const redirected = redirectProblem(url, page.url());
+    if (redirected) throw new ScanRedirectError(redirected);
     if (options.dismissCookieBanner) await dismissCookieBanner(page);
     const findings = await collectFindings(page);
     const screenshots: (string | null)[] = [];

@@ -56,3 +56,41 @@ export function isLindenmarktDemo(url: string): boolean {
     return false;
   }
 }
+
+
+export class ScanRedirectError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ScanRedirectError";
+  }
+}
+
+const LOGIN_PATH = /^\/(login|log-in|signin|sign-in|sso|sso-api|auth|authenticate|account\/login|users\/sign_in)(\/|$)/i;
+
+function bareHost(host: string): string {
+  return host.toLowerCase().replace(/^www\./, "");
+}
+
+/**
+ * Compares the page a scan asked for with the page the browser ended on. Returns a clear
+ * message when the final page differs materially (another host, or a login page), and null
+ * when it is the same page. Query strings are never included in the message.
+ */
+export function redirectProblem(requested: string, finalUrl: string): string | null {
+  let from: URL;
+  let to: URL;
+  try {
+    from = new URL(requested);
+    to = new URL(finalUrl);
+  } catch {
+    return null;
+  }
+  const where = `${to.origin}${to.pathname}`;
+  if (bareHost(from.host) !== bareHost(to.host)) {
+    return `The page redirected to ${where} instead of loading ${from.origin}${from.pathname}. Nothing was saved. If the site needs a login, add an auth cookie or header and scan again.`;
+  }
+  if (LOGIN_PATH.test(to.pathname) && !LOGIN_PATH.test(from.pathname)) {
+    return `The page redirected to a login page (${where}) instead of loading ${from.origin}${from.pathname}. Nothing was saved. If the site needs a login, add an auth cookie or header and scan again.`;
+  }
+  return null;
+}
