@@ -1,0 +1,14 @@
+<article class="product">
+  <img class="product-image" src="/demo/linden-honey.svg" alt="" width="320" height="240" />
+  <h2>Linden honey, 250 g</h2>
+  <p>From the invented Lindenmarkt stall. €8.50.</p>
+</article>
+<form class="checkout" method="post" action="/api/demo/checkout">
+  <h2>Checkout</h2>
+  <p>Payment was not taken.</p>
+  <input type="email" name="email" placeholder="Email" aria-invalid="true" />
+  <p class="error" id="email-error">Error: Enter a valid email address.</p>
+  <input type="text" name="card" placeholder="Card number" inputmode="numeric" aria-invalid="true" />
+  <p class="error" id="card-error">Error: Enter the card number.</p>
+  <div class="pay" onclick="void(0)">Pay</div>
+</form>

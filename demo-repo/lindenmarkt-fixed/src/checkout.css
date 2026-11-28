@@ -1,0 +1,77 @@
+/* Intentionally inaccessible checkout styles for the Second Pass demo. */
+.shop {
+  color: #1a1a1a;
+  background: #ffffff;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  line-height: 1.5;
+  max-width: 40rem;
+}
+
+.shop h1,
+.shop h2 {
+  line-height: 1.25;
+  color: #1a1a1a;
+  font-weight: 700;
+}
+
+.product-image {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  background: #f3e6c4;
+}
+
+.shop .error {
+  color: #5c1212;
+  background: #fde8e8;
+  border-left: 4px solid #5c1212;
+  padding: 0.5rem 0.75rem;
+  font-weight: 700;
+  margin: 0.35rem 0 1rem;
+}
+
+.shop label {
+  display: block;
+  font-weight: 700;
+  margin-top: 0.75rem;
+}
+
+.checkout input {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  padding: 0.5rem 0.6rem;
+  margin: 0.35rem 0 0.35rem;
+  border: 2px solid #1a1a1a;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+.checkout input::placeholder {
+  color: #3f3f3f;
+  opacity: 1;
+}
+
+.pay {
+  background: #08342c;
+  color: #ffffff;
+  padding: 0.75rem 1.25rem;
+  min-height: 2.75rem;
+  min-width: 5rem;
+  display: inline-block;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  border: 2px solid #08342c;
+  margin-top: 0.5rem;
+}
+
+.checkout :focus-visible {
+  outline: 3px solid #08342c !important;
+  outline-offset: 3px !important;
+}

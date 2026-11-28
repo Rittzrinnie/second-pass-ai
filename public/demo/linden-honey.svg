@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+  <title>Linden honey</title>
+  <rect width="320" height="240" fill="#f3e6c4"/>
+  <rect x="118" y="78" width="84" height="112" rx="10" fill="#e6a817"/>
+  <rect x="128" y="58" width="64" height="26" rx="4" fill="#f4d35e"/>
+  <rect x="146" y="40" width="28" height="20" rx="2" fill="#08342c"/>
+  <path d="M140 150c16 10 28 10 44 0" fill="none" stroke="#5c3b00" stroke-width="4"/>
+</svg>
