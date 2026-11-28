@@ -1,4 +1,5 @@
 import { promises as dns } from "dns";
+import { safeFetch } from "@/lib/net-guard";
 
 export function verificationToken(): string {
   return crypto.randomUUID().replace(/-/g, "");
@@ -33,7 +34,7 @@ export async function dnsHasVerification(hostname: string, token: string): Promi
 export async function verifyOwnership(
   pageUrl: string,
   token: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = safeFetch,
 ): Promise<{ verified: boolean; method: "meta" | "dns" | null }> {
   try {
     const response = await fetchImpl(pageUrl, { signal: AbortSignal.timeout(10000) });

@@ -31,9 +31,9 @@ export async function POST(req: Request) {
   };
   const repo = payload.repository?.full_name;
   if (!repo) return NextResponse.json({ ok: true, skipped: true });
-  if (payload.installation?.id) process.env.GITHUB_INSTALLATION_ID = String(payload.installation.id);
+  const installationId = payload.installation?.id ? String(payload.installation.id) : null;
   if (event === "pull_request" && payload.pull_request && ["opened", "synchronize"].includes(payload.action || "")) {
-    const result = await reviewPullRequest({ repo, number: payload.pull_request.number }).catch((error) => ({
+    const result = await reviewPullRequest({ repo, number: payload.pull_request.number, installationId }).catch((error) => ({
       error: error instanceof Error ? error.message : "review failed",
     }));
     return NextResponse.json({ ok: true, result });

@@ -6,6 +6,8 @@ import { shortId } from "@/lib/ids";
 import { saveScan } from "@/lib/persist";
 import { unifiedDiff } from "@/lib/text-diff";
 import type { Issue, Scan } from "@/lib/types";
+import { scanAccessToken } from "@/lib/access";
+import { withScanToken } from "@/lib/scan-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -72,5 +74,6 @@ export async function POST(req: Request) {
     userId: session?.user?.id || null,
     kind: "code",
   });
-  return NextResponse.json({ id: scan.id, findings });
+  if (session?.user?.id) return NextResponse.json({ id: scan.id, findings });
+  return withScanToken(NextResponse.json({ id: scan.id, token: scanAccessToken(scan.id), findings }), scan.id);
 }

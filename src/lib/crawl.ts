@@ -1,3 +1,5 @@
+import { safeFetch } from "@/lib/net-guard";
+
 export function parseSitemap(xml: string): string[] {
   return [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => match[1].trim());
 }
@@ -22,7 +24,7 @@ export function parseLinks(html: string, base: string): string[] {
 export async function discoverUrls(
   start: string,
   limit: number,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = safeFetch,
 ): Promise<string[]> {
   const origin = new URL(start).origin;
   const pages: string[] = [];

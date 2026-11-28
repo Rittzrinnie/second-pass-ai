@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { appendRevision, createRevision } from "@/lib/fix/revise";
-import { getScan, replaceIssueVersions, userCanAccessScan } from "@/lib/persist";
+import { getScan, replaceIssueVersions } from "@/lib/persist";
+import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string; issueId: string }> }) {
-  const session = await auth();
   const { id, issueId } = await ctx.params;
-  if (session?.user?.id) {
-    const allowed = await userCanAccessScan(session.user.id, id);
-    if (!allowed) return NextResponse.json({ error: "Scan not found." }, { status: 404 });
-  }
+  if (!(await authorizeScanRequest(req, id))) return NextResponse.json(NOT_FOUND, { status: 404 });
   const body = (await req.json()) as { notes?: string };
   const notes = (body.notes ?? "").trim();
   if (!notes) return NextResponse.json({ error: "Add your own solution or notes before running." }, { status: 400 });

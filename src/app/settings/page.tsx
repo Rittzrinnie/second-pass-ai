@@ -6,6 +6,8 @@ import { apiTokens, invites, workspaces } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { hashToken } from "@/lib/rate-limit";
 import { shortId } from "@/lib/ids";
+import { roleAllows } from "@/lib/access";
+import { memberRole } from "@/lib/scan-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,19 +23,26 @@ export default async function SettingsPage({
   const params = await searchParams;
   const session = await auth();
   if (!session?.workspaceId || !session.user?.id) redirect("/sign-in");
+  const role = await memberRole(session.user.id, session.workspaceId);
+  if (!roleAllows(role, "read")) redirect("/sign-in");
+  const isOwner = roleAllows(role, "manage");
   const workspace = await db.select().from(workspaces).where(eq(workspaces.id, session.workspaceId)).limit(1);
   const tokens = await db.select().from(apiTokens).where(eq(apiTokens.workspaceId, session.workspaceId));
   return (
     <main>
       <h1>Settings</h1>
-      <p>Workspace: {workspace[0]?.name}. Role-based membership is ready for teammates.</p>
+      <p>
+        Workspace: {workspace[0]?.name}. Your role: {role}.
+        {isOwner ? null : " Only the workspace owner can invite people and create API tokens."}
+      </p>
       <h2>Invite a teammate</h2>
       <form
         className="grid gap-2"
         action={async (formData) => {
           "use server";
           const current = await auth();
-          if (!current?.workspaceId) return;
+          if (!current?.workspaceId || !current.user?.id) return;
+          if (!roleAllows(await memberRole(current.user.id, current.workspaceId), "manage")) return;
           const email = String(formData.get("email") || "").trim().toLowerCase();
           if (!email) return;
           await db.insert(invites).values({
@@ -55,7 +64,8 @@ export default async function SettingsPage({
         action={async (formData) => {
           "use server";
           const current = await auth();
-          if (!current?.workspaceId) return;
+          if (!current?.workspaceId || !current.user?.id) return;
+          if (!roleAllows(await memberRole(current.user.id, current.workspaceId), "manage")) return;
           const token = `sp_${crypto.randomUUID().replace(/-/g, "")}`;
           await db.insert(apiTokens).values({
             id: shortId("tok"),

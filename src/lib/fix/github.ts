@@ -29,13 +29,18 @@ export function githubAppJwt(env: NodeJS.ProcessEnv = process.env): string {
   return `${header}.${payload}.${signer.sign(key).toString("base64url")}`;
 }
 
-export async function githubToken(fetchImpl: typeof fetch = fetch): Promise<string> {
+export async function githubToken(
+  fetchImpl: typeof fetch = fetch,
+  installationId: string | null = null,
+): Promise<string> {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
-  if (!process.env.GITHUB_APP_ID || !process.env.GITHUB_PRIVATE_KEY || !process.env.GITHUB_INSTALLATION_ID) {
+  // Per-request installation id; never written back to process.env.
+  const installation = installationId || process.env.GITHUB_INSTALLATION_ID;
+  if (!process.env.GITHUB_APP_ID || !process.env.GITHUB_PRIVATE_KEY || !installation) {
     throw new Error("GitHub credentials are not configured.");
   }
   const response = await fetchImpl(
-    `https://api.github.com/app/installations/${process.env.GITHUB_INSTALLATION_ID}/access_tokens`,
+    `https://api.github.com/app/installations/${encodeURIComponent(installation)}/access_tokens`,
     {
       method: "POST",
       headers: {

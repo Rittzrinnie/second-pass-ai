@@ -123,7 +123,7 @@ export async function userCanAccessSite(userId: string, siteId: string) {
     .from(memberships)
     .where(and(eq(memberships.userId, userId), eq(memberships.workspaceId, site.workspaceId)))
     .limit(1);
-  return membership[0] ? site : null;
+  return membership[0] ? { ...site, role: membership[0].role } : null;
 }
 
 export async function saveScan(scan: Scan, meta: { workspaceId: string | null; userId: string | null; kind: string }) {
@@ -249,33 +249,6 @@ export async function getScan(id: string): Promise<Scan | null> {
     issues: mapped,
     pr: (scan.pr as PullRequestRecord | null) ?? null,
   };
-}
-
-export async function canViewScan(userId: string | null, scanId: string) {
-  const rows = await db.select().from(scans).where(eq(scans.id, scanId)).limit(1);
-  const scan = rows[0];
-  if (!scan) return false;
-  if (!scan.workspaceId) return true;
-  if (!userId) return false;
-  const membership = await db
-    .select()
-    .from(memberships)
-    .where(and(eq(memberships.userId, userId), eq(memberships.workspaceId, scan.workspaceId)))
-    .limit(1);
-  return Boolean(membership[0]);
-}
-
-export async function userCanAccessScan(userId: string, scanId: string) {
-  const rows = await db.select().from(scans).where(eq(scans.id, scanId)).limit(1);
-  const scan = rows[0];
-  if (!scan) return false;
-  if (!scan.workspaceId) return scan.userId === userId || scan.userId === null;
-  const membership = await db
-    .select()
-    .from(memberships)
-    .where(and(eq(memberships.userId, userId), eq(memberships.workspaceId, scan.workspaceId)))
-    .limit(1);
-  return Boolean(membership[0]) || scan.userId === null;
 }
 
 export async function updateIssue(scanId: string, issueId: string, patch: Partial<typeof issues.$inferInsert>) {

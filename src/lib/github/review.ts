@@ -30,8 +30,9 @@ export async function reviewPullRequest(input: {
   repo: string;
   number: number;
   workspaceId?: string | null;
+  installationId?: string | null;
 }) {
-  const token = await githubToken();
+  const token = await githubToken(fetch, input.installationId ?? null);
   const pr = (await githubFetch(token, `/repos/${input.repo}/pulls/${input.number}`)) as {
     head: { sha: string };
   };

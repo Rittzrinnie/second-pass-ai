@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShopFrame } from "@/components/shop-frame";
-import { auth } from "@/auth";
-import { canViewScan, getScan } from "@/lib/persist";
+import { getScan } from "@/lib/persist";
+import { authorizeScanPage } from "@/lib/scan-auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Patch preview" };
 
 export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  if (!(await canViewScan(session?.user?.id ?? null, id))) notFound();
+  if (!(await authorizeScanPage(id))) notFound();
   const scan = await getScan(id);
   if (!scan?.pr?.previewHtml || !scan.pr.previewCss) notFound();
   return (

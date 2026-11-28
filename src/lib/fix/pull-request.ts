@@ -51,6 +51,8 @@ export async function createPullRequest(input: {
   url: string;
   issues: Issue[];
   fetchImpl?: typeof fetch;
+  /** Never contact GitHub, even when credentials are configured. Used for anonymous scans. */
+  simulateOnly?: boolean;
 }): Promise<PullRequestRecord> {
   const approved = approvedIssues(input.issues);
   if (approved.length === 0) {
@@ -86,7 +88,7 @@ export async function createPullRequest(input: {
   let note =
     "No GitHub credentials. This pull request is simulated. Nothing was pushed, and the live shop was not changed.";
 
-  if (status.github && (files.length > 0 || !linden)) {
+  if (status.github && !input.simulateOnly && (files.length > 0 || !linden)) {
     try {
       const remoteFiles = files.map((file) => ({
         path: file.path,

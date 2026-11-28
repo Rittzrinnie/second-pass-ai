@@ -1,3 +1,6 @@
+import { isIP } from "net";
+import { isPrivateAddress } from "@/lib/net-guard";
+
 const BLOCKED_HOSTS = new Set([
   "169.254.169.254",
   "metadata.google.internal",
@@ -20,8 +23,10 @@ export function resolveScanUrl(input: string, origin: string): string {
   if (url.username || url.password) {
     throw new Error("Remove the username and password from the URL.");
   }
-  if (isBlockedHost(url.hostname)) {
-    throw new Error("That host cannot be scanned.");
+  // Paths are this app's own pages. Everything else must not name a private host directly;
+  // DNS and redirects are checked again when the scan runs.
+  if (isBlockedHost(url.hostname) || (!trimmed.startsWith("/") && isPrivateLiteral(url.hostname))) {
+    throw new Error("That host cannot be scanned. Private and internal addresses are blocked.");
   }
   return url.toString();
 }
@@ -31,6 +36,12 @@ export function isBlockedHost(hostname: string): boolean {
   if (BLOCKED_HOSTS.has(host)) return true;
   if (/^169\.254\./.test(host)) return true;
   return false;
+}
+
+function isPrivateLiteral(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (isIP(host)) return isPrivateAddress(host);
+  return host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal");
 }
 
 export function requestOrigin(req: Request): string {

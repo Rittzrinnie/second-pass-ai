@@ -3,6 +3,9 @@ import { auth } from "@/auth";
 import { performScan } from "@/lib/scan-service";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { ScanRedirectError, requestOrigin, resolveScanUrl } from "@/lib/url-safety";
+import { BlockedUrlError } from "@/lib/net-guard";
+import { scanAccessToken } from "@/lib/access";
+import { withScanToken } from "@/lib/scan-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,8 +43,13 @@ export async function POST(req: Request) {
       kind: "public",
       appOrigin: requestOrigin(req),
     });
-    return NextResponse.json({ id: scan.id });
+    if (session?.user?.id) return NextResponse.json({ id: scan.id });
+    // Anonymous scan: only the holder of this token (cookie or x-scan-token header) can open it.
+    return withScanToken(NextResponse.json({ id: scan.id, token: scanAccessToken(scan.id) }), scan.id);
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return NextResponse.json({ error: error.message, code: "blocked" }, { status: 400 });
+    }
     if (error instanceof ScanRedirectError) {
       return NextResponse.json({ error: error.message, code: "redirected" }, { status: 422 });
     }

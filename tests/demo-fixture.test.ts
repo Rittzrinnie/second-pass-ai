@@ -95,7 +95,7 @@ describe("scanUrl redirect guard", () => {
     const { port } = server.address() as AddressInfo;
     try {
       await assert.rejects(
-        scanUrl(`http://127.0.0.1:${port}/private`),
+        scanUrl(`http://127.0.0.1:${port}/private`, { allowPrivateNetwork: true }),
         (error: unknown) => error instanceof ScanRedirectError && /login page/.test(error.message),
       );
     } finally {

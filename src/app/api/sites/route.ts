@@ -8,6 +8,9 @@ import { addInterval } from "@/lib/sites/schedule";
 import type { Schedule } from "@/lib/types";
 import { verificationToken } from "@/lib/verify-site";
 import { resolveScanUrl } from "@/lib/url-safety";
+import { assertPublicUrl } from "@/lib/net-guard";
+import { roleAllows } from "@/lib/access";
+import { memberRole } from "@/lib/scan-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +18,10 @@ const schedules = new Set<Schedule>(["daily", "weekly", "on_deploy"]);
 
 export async function GET() {
   const session = await auth();
-  if (!session?.workspaceId) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!session?.workspaceId || !session.user?.id) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  if (!roleAllows(await memberRole(session.user.id, session.workspaceId), "read")) {
+    return NextResponse.json({ error: "You are not a member of this workspace." }, { status: 403 });
+  }
   return NextResponse.json({ sites: await listSites(session.workspaceId) });
 }
 
@@ -23,6 +29,9 @@ export async function POST(req: Request) {
   const session = await auth();
   if (!session?.workspaceId || !session.user?.id) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+  }
+  if (!roleAllows(await memberRole(session.user.id, session.workspaceId), "edit")) {
+    return NextResponse.json({ error: "You are not a member of this workspace." }, { status: 403 });
   }
   let body: {
     name?: string;
@@ -46,6 +55,7 @@ export async function POST(req: Request) {
   let url: string;
   try {
     url = resolveScanUrl(body.url, "https://second-pass.local");
+    await assertPublicUrl(url);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Enter a URL." }, { status: 400 });
   }

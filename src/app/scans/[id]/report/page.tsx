@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { DISCLAIMER_DE, DISCLAIMER_EN } from "@/lib/disclaimer";
-import { auth } from "@/auth";
-import { canViewScan, getScan } from "@/lib/persist";
+import { getScan } from "@/lib/persist";
+import { authorizeScanPage } from "@/lib/scan-auth";
 import { formatCriterion } from "@/lib/wcag";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +12,7 @@ export const metadata: Metadata = { title: "Screening report" };
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  if (!(await canViewScan(session?.user?.id ?? null, id))) notFound();
+  if (!(await authorizeScanPage(id))) notFound();
   const scan = await getScan(id);
   if (!scan) notFound();
   const counts = { critical: 0, serious: 0, moderate: 0, minor: 0 };

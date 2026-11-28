@@ -53,8 +53,7 @@ export async function openConnectedPullRequest(scan: Scan, site: SiteRecord): Pr
     const simulated = await createPullRequest({ scanId: scan.id, url: scan.url, issues: scan.issues });
     return { ...simulated, note: "GitHub App credentials are not configured. Nothing was pushed." };
   }
-  if (site.githubInstallationId) process.env.GITHUB_INSTALLATION_ID = site.githubInstallationId;
-  const token = await githubToken();
+  const token = await githubToken(fetch, site.githubInstallationId);
   const files = await loadCandidates(repo, token, approved);
   const edits = new Map<string, string>();
   const review: string[] = [];

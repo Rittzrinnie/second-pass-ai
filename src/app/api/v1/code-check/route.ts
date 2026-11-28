@@ -26,6 +26,8 @@ export async function POST(req: Request) {
     try {
       const browser = await launchBrowser();
       const context = await browser.newContext();
+      // User-supplied markup must not reach the network (SSRF).
+      await context.route("**/*", (route) => route.abort());
       const page = await context.newPage();
       const html = `<!DOCTYPE html><html lang="en"><head><title>Code check</title></head><body>${jsxToHtml(body.code)}</body></html>`;
       await page.setContent(html, { waitUntil: "load" });
