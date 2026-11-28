@@ -2,7 +2,7 @@
 
 Accessibility screening for design and front-end teams. Scan a page or a crawl, review issues in English and German, and open a pull request only after a person approves each fix. Code Check reviews JSX, HTML, and CSS in the editor, on pull requests, and from the CLI.
 
-This is an automated screening, not a legal assessment or a BFSG conformity certificate. Automated checks find only part of all issues. The product never describes a result as compliant.
+Second Pass screens web pages automatically for common barriers based on WCAG 2.1 AA / EN 301 549. Automated checks find only some issues, and many criteria need manual review. It does not confirm conformance and is not legal advice. Suggested fixes are labelled "Template suggestion", and pull requests made without a connected repository are labelled "Simulated". See [PRODUCT.md](PRODUCT.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md).
 
 ## Setup
 

@@ -4,6 +4,7 @@ import { analyzeCode, jsxToHtml } from "@/lib/code-check/analyze";
 import { collectFindings, launchBrowser } from "@/lib/scanner/scan";
 import { consumeRateLimit, workspaceForToken } from "@/lib/rate-limit";
 import type { CodeFinding } from "@/lib/code-check/analyze";
+import { DISCLAIMER_DE, DISCLAIMER_EN } from "@/lib/disclaimer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
   }
   return NextResponse.json({
     findings,
-    disclaimer:
-      "This is an automated screening, not a legal assessment or a BFSG conformity certificate. Automated checks find only part of all issues.",
+    disclaimer: DISCLAIMER_EN,
+    disclaimerDe: DISCLAIMER_DE,
   });
 }

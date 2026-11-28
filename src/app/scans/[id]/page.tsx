@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProductDisclaimer } from "@/components/product-disclaimer";
 import { ScanFilters } from "@/components/scan-filters";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
@@ -24,11 +25,16 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
       <p>
         {scan.issues.length} issues · {counts.critical} critical, {counts.serious} serious, {counts.moderate} moderate, {counts.minor} minor.
       </p>
+      <ProductDisclaimer />
+      <p>
+        Suggested fixes are labelled <strong>Template suggestion</strong>: prepared from saved patterns, not from your
+        source code. Pull requests from anonymous or unconnected scans are labelled <strong>Simulated</strong>.
+      </p>
       <p>
         <Link href={`/scans/${scan.id}/report`}>Open the one-page report</Link>
       </p>
       {scan.issues.length === 0 ? (
-        <p>No issues were recorded. Automated checks still find only part of all barriers.</p>
+        <p>No issues were recorded. This does not mean the page is accessible: automated checks find only some barriers, and many criteria need manual review.</p>
       ) : (
         <ScanFilters scan={scan} />
       )}

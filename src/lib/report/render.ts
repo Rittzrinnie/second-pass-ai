@@ -1,4 +1,5 @@
-import { DISCLAIMER_DE, DISCLAIMER_EN } from "@/lib/disclaimer";
+import { DISCLAIMER_DE, DISCLAIMER_EN, DISCLAIMER_HEADING } from "@/lib/disclaimer";
+import { fixLabel, prLabel } from "@/lib/labels";
 import type { Scan } from "@/lib/types";
 import { formatCriterion } from "@/lib/wcag";
 
@@ -18,11 +19,16 @@ export function reportHtml(scan: Scan): string {
     .map((issue) => {
       const criteria = issue.wcag.map(formatCriterion).join("; ") || issue.ruleId;
       const what = issue.explanation?.en.what ?? issue.help;
+      const version =
+        issue.versions.find((item) => item.id === issue.approvedVersionId) ?? issue.versions[issue.versions.length - 1];
+      const fix = version ? fixLabel(version, issue).label : "None";
+      const state = issue.approvedVersionId ? " (approved)" : "";
       return `<tr>
         <td>${escapeHtml(issue.severity)}</td>
         <td>${escapeHtml(criteria)}</td>
         <td>${escapeHtml(issue.selector)}</td>
         <td>${escapeHtml(what)}</td>
+        <td>${escapeHtml(fix + state)}</td>
       </tr>`;
     })
     .join("");
@@ -30,6 +36,10 @@ export function reportHtml(scan: Scan): string {
     scan.issues.length > 12
       ? `<p>${scan.issues.length - 12} more issues are on the full scan page.</p>`
       : "";
+  const prInfo = scan.pr ? prLabel(scan.pr) : null;
+  const pr = prInfo
+    ? `<p><strong>Pull request: ${escapeHtml(prInfo.label)}</strong>. ${escapeHtml(prInfo.detail)}</p>`
+    : "";
   const when = new Date(scan.createdAt).toLocaleString("en-GB", {
     timeZone: "UTC",
     dateStyle: "medium",
@@ -56,19 +66,22 @@ export function reportHtml(scan: Scan): string {
   <h1>Second Pass screening report</h1>
   <p>${escapeHtml(scan.url)} · ${escapeHtml(when)} UTC</p>
   <div class="disclaimer">
-    <h2>What this report is not</h2>
+    <h2>${escapeHtml(DISCLAIMER_HEADING)}</h2>
     <p lang="en">${escapeHtml(DISCLAIMER_EN)}</p>
     <p lang="de">${escapeHtml(DISCLAIMER_DE)}</p>
   </div>
   <p>${counts.critical} critical, ${counts.serious} serious, ${counts.moderate} moderate, ${counts.minor} minor. Total ${scan.issues.length}.</p>
   <table>
     <thead>
-      <tr><th>Severity</th><th>WCAG</th><th>Element</th><th>What is wrong</th></tr>
+      <tr><th>Severity</th><th>WCAG</th><th>Element</th><th>What is wrong</th><th>Suggested fix</th></tr>
     </thead>
-    <tbody>${rows || `<tr><td colspan="4">No issues recorded.</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td colspan="5">No issues recorded.</td></tr>`}</tbody>
   </table>
   ${extra}
-  <p>Automated checks, including axe-core and the custom checks in this tool, do not cover the whole of WCAG. A passing screen is not a BFSG conformity certificate.</p>
+  <h2>About the suggested fixes</h2>
+  <p><strong>Template suggestion</strong>: prepared from a saved pattern for this kind of issue, not from your source code. Review and test every suggestion before use. Second Pass does not fix your site automatically.</p>
+  ${pr}
+  <p>Automated checks, including axe-core and the custom checks in this tool, cover only part of WCAG 2.1 AA / EN 301 549. Many criteria need manual review with a keyboard, a screen reader and zoom.</p>
 </body>
 </html>`;
 }

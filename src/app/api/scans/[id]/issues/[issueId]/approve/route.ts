@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getScan, updateIssue } from "@/lib/persist";
 import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { labelIssue } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; is
   }
   await updateIssue(id, issueId, { approvedVersionId: versionId });
   const next = await getScan(id);
-  return NextResponse.json(next?.issues.find((item) => item.id === issueId));
+  const updated = next?.issues.find((item) => item.id === issueId);
+  return NextResponse.json(updated ? labelIssue(updated) : null);
 }

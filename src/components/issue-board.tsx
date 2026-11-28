@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Issue, PullRequestRecord, Scan } from "@/lib/types";
 import { formatCriterion } from "@/lib/wcag";
+import { fixLabel } from "@/lib/labels";
 
 function severityLabel(severity: Issue["severity"]): string {
   return severity.charAt(0).toUpperCase() + severity.slice(1);
@@ -258,7 +259,12 @@ function IssueCard({
         <h3 id={`${issue.id}-solution`}>Proposed solution</h3>
         <p>{viewed.summary}</p>
         {viewed.warning ? <p role="status">{viewed.warning}</p> : null}
-        {viewed.origin === "fixture" ? <p>This fix was prepared from a saved pattern.</p> : <p>This fix was prepared by Grok.</p>}
+        <p data-testid="fix-label">
+          <span className="mr-2 inline-block border-2 border-[#1a1a1a] bg-[#f4d35e] px-2 py-0.5 font-bold text-[#1a1a1a]">
+            {fixLabel(viewed, issue).label}
+          </span>
+          {fixLabel(viewed, issue).detail}
+        </p>
         <DiffView diff={viewed.diff} label={`Code diff for ${issue.help}`} />
         <div className="mt-3 flex flex-wrap gap-3">
           <Button
@@ -289,7 +295,7 @@ function IssueCard({
                 aria-current={version.id === viewed.id ? "true" : undefined}
                 onClick={() => setViewId(version.id)}
               >
-                {version.source === "proposed" ? "Proposed solution" : `Revision ${index}`}
+                {version.source === "proposed" ? "Proposed solution" : `Revision ${index}`} ({fixLabel(version, issue).label})
                 {issue.approvedVersionId === version.id ? " (approved)" : ""}
               </button>
               {version.notes ? <span> Notes: {version.notes}</span> : null}

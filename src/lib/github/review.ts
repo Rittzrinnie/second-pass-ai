@@ -1,3 +1,4 @@
+import { DISCLAIMER_EN } from "@/lib/disclaimer";
 import { analyzeCode } from "@/lib/code-check/analyze";
 import { githubToken } from "@/lib/fix/github";
 import { previousRepoPatterns, recordRepoCheck } from "@/lib/persist";
@@ -54,7 +55,7 @@ export async function reviewPullRequest(input: {
         path: file.filename,
         line: finding.line,
         key: `${finding.ruleId}:${file.filename}`,
-        body: `**${finding.severity}** ${finding.message}\n\nWCAG ${finding.wcag.join(", ") || "see help"}.\n\nThis is an automated screening, not a legal assessment or a BFSG conformity certificate.`,
+        body: `**${finding.severity}** ${finding.message}\n\nWCAG ${finding.wcag.join(", ") || "see help"}.\n\n${DISCLAIMER_EN}`,
       });
     }
   }

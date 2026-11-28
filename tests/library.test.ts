@@ -98,7 +98,7 @@ describe("fixes and review gate", () => {
       assert.equal(pr.url, null);
       assert.match(pr.branch, /^a11y\/fixes-/);
       assert.match(pr.diff, /Glass jar of linden honey/);
-      assert.match(pr.body, /not a legal assessment/);
+      assert.match(pr.body, /does not certify conformance and is not legal advice/);
     } finally {
       if (previous) process.env.GITHUB_TOKEN = previous;
       if (repo) process.env.GITHUB_REPOSITORY = repo;

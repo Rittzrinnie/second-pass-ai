@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
-import { DISCLAIMER_DE, DISCLAIMER_EN } from "@/lib/disclaimer";
+import { ProductDisclaimer } from "@/components/product-disclaimer";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
 import { formatCriterion } from "@/lib/wcag";
@@ -24,11 +24,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <p>
         {scan.url} · {new Date(scan.createdAt).toLocaleString("en-GB", { timeZone: "UTC" })} UTC
       </p>
-      <section className="border-2 border-[#1a1a1a] p-3" aria-labelledby="not-heading">
-        <h2 id="not-heading">What this report is not</h2>
-        <p lang="en">{DISCLAIMER_EN}</p>
-        <p lang="de">{DISCLAIMER_DE}</p>
-      </section>
+      <ProductDisclaimer />
       <p>
         {counts.critical} critical, {counts.serious} serious, {counts.moderate} moderate, {counts.minor} minor. Total {scan.issues.length}.
       </p>

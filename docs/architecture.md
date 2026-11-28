@@ -1,6 +1,6 @@
 # Second Pass architecture
 
-Second Pass screens pages and front-end code for accessibility. A result is an automated screening. It is not a legal assessment, not a BFSG certificate, and the product does not call a result compliant.
+Second Pass screens pages and front-end code for accessibility. A result is an automated screening, not legal advice, and the product never says a result conforms. The current, complete architecture and security model is in [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Persistence
 

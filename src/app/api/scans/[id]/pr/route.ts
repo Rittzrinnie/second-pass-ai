@@ -4,6 +4,7 @@ import { createPullRequest } from "@/lib/fix/pull-request";
 import { openConnectedPullRequest } from "@/lib/fix/repo-pr";
 import { getScan, getSite, savePullRequest } from "@/lib/persist";
 import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { labelPullRequest } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             simulateOnly: !session?.user?.id,
           });
     await savePullRequest(id, pr);
-    return NextResponse.json(pr);
+    return NextResponse.json(labelPullRequest(pr));
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not open a pull request." },

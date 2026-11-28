@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s · Second Pass",
   },
   description:
-    "Automated accessibility screening for designers and front-end developers. Not a legal assessment or a BFSG certificate.",
+    "Automated screening for common accessibility barriers based on WCAG 2.1 AA / EN 301 549, for designers and front-end developers. Not legal advice.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <p>
             <Link href="/about">About this screening</Link>
           </p>
-          <p>Second Pass screens pages automatically. It does not certify BFSG or EAA conformance.</p>
+          <p>Second Pass screens pages automatically for common barriers. It does not confirm conformance and is not legal advice.</p>
         </footer>
       </body>
     </html>

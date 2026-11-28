@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { appendRevision, createRevision } from "@/lib/fix/revise";
 import { getScan, replaceIssueVersions } from "@/lib/persist";
 import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { labelIssue } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,5 +20,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; is
   const next = appendRevision(issue, revision);
   await replaceIssueVersions(issueId, next.versions);
   const saved = await getScan(id);
-  return NextResponse.json(saved?.issues.find((item) => item.id === issueId));
+  const updated = saved?.issues.find((item) => item.id === issueId);
+  return NextResponse.json(updated ? labelIssue(updated) : null);
 }

@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DiffView } from "@/components/diff-view";
-import { DISCLAIMER_EN } from "@/lib/disclaimer";
+import { ProductDisclaimer } from "@/components/product-disclaimer";
+import { prLabel } from "@/lib/labels";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Simulated pull request" };
+export const metadata: Metadata = { title: "Pull request" };
 
 export default async function PullRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,9 +27,17 @@ export default async function PullRequestPage({ params }: { params: Promise<{ id
     );
   }
   const pr = scan.pr;
+  const label = prLabel(pr);
   return (
     <main>
-      <h1>{pr.title}</h1>
+      <p className="m-0 inline-block border-2 border-[#1a1a1a] bg-[#f4d35e] px-2 py-1 font-bold text-[#1a1a1a]" data-testid="pr-label">
+        {label.label}
+      </p>
+      <h1>
+        {label.kind === "simulated" ? "Simulated: " : ""}
+        {pr.title}
+      </h1>
+      <p>{label.detail}</p>
       <p>{pr.note}</p>
       <p>
         Branch <code>{pr.branch}</code> into <code>{pr.base}</code>. {pr.mode === "github" ? "This pull request exists on GitHub." : "This pull request is simulated. Nothing was pushed."}
@@ -38,7 +47,7 @@ export default async function PullRequestPage({ params }: { params: Promise<{ id
           <a href={pr.url}>Open the GitHub pull request</a>
         </p>
       ) : null}
-      <p lang="en">{DISCLAIMER_EN}</p>
+      <ProductDisclaimer />
       <pre className="whitespace-pre-wrap border-2 border-[#5c5346] bg-white p-3">{pr.body}</pre>
       {pr.previewHtml ? (
         <p>

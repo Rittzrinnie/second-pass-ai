@@ -18,6 +18,10 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
       <p className="no-print">
         <Link href={`/scans/${scan.id}/pr`}>Back to the pull request</Link>
       </p>
+      <p className="no-print" data-testid="pr-label">
+        <strong>Simulated preview.</strong> This renders the approved template suggestions. The live shop and its source
+        were not changed.
+      </p>
       <ShopFrame variant="preview" preview={{ html: scan.pr.previewHtml, css: scan.pr.previewCss }} />
     </>
   );
