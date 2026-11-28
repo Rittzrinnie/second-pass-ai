@@ -24,7 +24,7 @@ Second Pass is for designers and front-end developers. The interface must itself
 | Version history | Each entry shows its label in brackets. |
 | Pull request page | Badge **Simulated**, heading prefixed "Simulated:", and "Nothing was pushed, and the live site was not changed." For real GitHub PRs: **Pull request on GitHub**. |
 | Patch preview | "Simulated preview" note above the frame. |
-| Report and PDF | "Suggested fix" column with the label and "(approved)" where approved; a paragraph about suggested fixes; a pull request line with its label. |
+| Report page and PDF | "Suggested fix" column with the label and "(approved)" where approved; a paragraph about suggested fixes; a pull request line with its label. |
 
 ## Disclaimer placement
 
@@ -32,7 +32,7 @@ The bilingual disclaimer (heading "About this result · Hinweis zu diesem Ergebn
 
 - on the scan results page, below the summary and above the issue list,
 - on the report page and in the PDF,
-- on the pull request page.
+- on the pull request page and below the patch preview.
 
 The home page and Code Check show the English text; the footer carries a one-line summary. Copy follows the avoid list in PRODUCT.md.
 

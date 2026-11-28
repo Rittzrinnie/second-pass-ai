@@ -120,9 +120,16 @@ function filesUnder(dir: string): string[] {
 
 describe("product copy", () => {
   it("shows the disclaimer component on the scan, report and pull request pages", () => {
-    for (const page of ["src/app/scans/[id]/page.tsx", "src/app/scans/[id]/report/page.tsx", "src/app/scans/[id]/pr/page.tsx"]) {
+    for (const page of ["src/app/scans/[id]/page.tsx", "src/app/scans/[id]/report/page.tsx", "src/app/scans/[id]/pr/page.tsx", "src/app/scans/[id]/pr/preview/page.tsx"]) {
       assert.match(readFileSync(page, "utf8"), /<ProductDisclaimer \/>/, page);
     }
+  });
+
+  it("labels fixes and the pull request on the report page", () => {
+    const report = readFileSync("src/app/scans/[id]/report/page.tsx", "utf8");
+    assert.match(report, /Suggested fix/);
+    assert.match(report, /fixLabel\(/);
+    assert.match(report, /prLabel\(/);
   });
 
   it("never makes claims from the avoid list", () => {

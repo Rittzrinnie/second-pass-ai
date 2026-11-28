@@ -23,8 +23,8 @@ The Lindenmarkt demo is served inside the browser context from `demo-repo/` (`sr
 
 ## Labels and disclaimer
 
-- `src/lib/labels.ts` decides how a fix or pull request is labelled: **Template suggestion**, **AI draft suggestion**, **Simulated** or **Pull request on GitHub**. The UI (`issue-board.tsx`, PR and preview pages), the report and PDF (`src/lib/report/render.ts`) and the API (approve, revise and pr routes) all use it, so the label cannot drift between surfaces.
-- `src/lib/disclaimer.ts` holds the lawyer-reviewed disclaimer in German and English and the avoid list. `src/components/product-disclaimer.tsx` renders it on the scan, report and pull request pages; `render.ts` puts it in the report and PDF.
+- `src/lib/labels.ts` decides how a fix or pull request is labelled: **Template suggestion**, **AI draft suggestion**, **Simulated** or **Pull request on GitHub**. The UI (`issue-board.tsx`, report, PR and preview pages), the downloadable report and PDF (`src/lib/report/render.ts`) and the API (approve, revise and pr routes) all use it, so the label cannot drift between surfaces.
+- `src/lib/disclaimer.ts` holds the lawyer-reviewed disclaimer in German and English and the avoid list. `src/components/product-disclaimer.tsx` renders it on the scan, report, pull request and patch preview pages; `render.ts` puts it in the report and PDF.
 - `tests/labels-disclaimer.test.ts` checks the labels, the disclaimer in the report HTML, the component on each page, and that no avoid-list phrase appears in `src/` or the README.
 
 ## Security model (current)

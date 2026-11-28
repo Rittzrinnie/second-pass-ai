@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProductDisclaimer } from "@/components/product-disclaimer";
 import { ShopFrame } from "@/components/shop-frame";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
@@ -23,6 +24,9 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
         were not changed.
       </p>
       <ShopFrame variant="preview" preview={{ html: scan.pr.previewHtml, css: scan.pr.previewCss }} />
+      <div className="no-print">
+        <ProductDisclaimer />
+      </div>
     </>
   );
 }

@@ -3,12 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { ProductDisclaimer } from "@/components/product-disclaimer";
+import { fixLabel, prLabel } from "@/lib/labels";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
+import type { Issue } from "@/lib/types";
 import { formatCriterion } from "@/lib/wcag";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Screening report" };
+
+function fixCell(issue: Issue) {
+  const version = issue.versions.find((item) => item.id === issue.approvedVersionId) ?? issue.versions.at(-1);
+  if (!version) return "None";
+  return `${fixLabel(version, issue).label}${issue.approvedVersionId ? " (approved)" : ""}`;
+}
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -44,12 +52,13 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             <th className="border border-[#5c5346] bg-[#efeae2] p-2 text-left">WCAG</th>
             <th className="border border-[#5c5346] bg-[#efeae2] p-2 text-left">Element</th>
             <th className="border border-[#5c5346] bg-[#efeae2] p-2 text-left">What is wrong</th>
+            <th className="border border-[#5c5346] bg-[#efeae2] p-2 text-left">Suggested fix</th>
           </tr>
         </thead>
         <tbody>
           {shown.length === 0 ? (
             <tr>
-              <td className="border border-[#5c5346] p-2" colSpan={4}>
+              <td className="border border-[#5c5346] p-2" colSpan={5}>
                 No issues recorded.
               </td>
             </tr>
@@ -64,12 +73,23 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                   <code>{issue.selector}</code>
                 </td>
                 <td className="border border-[#5c5346] p-2">{issue.explanation.en.what}</td>
+                <td className="border border-[#5c5346] p-2">{fixCell(issue)}</td>
               </tr>
             ))
           )}
         </tbody>
       </table>
       {scan.issues.length > 12 ? <p>{scan.issues.length - 12} more issues are on the full scan page.</p> : null}
+      <h2>About the suggested fixes</h2>
+      <p>
+        <strong>Template suggestion</strong>: prepared from a saved pattern for this kind of issue, not from your source
+        code. Review and test every suggestion before use. Second Pass does not fix your site automatically.
+      </p>
+      {scan.pr ? (
+        <p data-testid="pr-label">
+          <strong>Pull request: {prLabel(scan.pr).label}</strong>. {prLabel(scan.pr).detail}
+        </p>
+      ) : null}
       <p>
         <Link href={`/scans/${scan.id}`}>Back to the full scan</Link>
       </p>
