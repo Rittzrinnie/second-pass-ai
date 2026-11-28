@@ -77,10 +77,10 @@ export function CodeEditor() {
         </p>
       </div>
       <p aria-live="polite" className="m-0">{status}</p>
-      {error ? <p role="alert" className="m-0 font-semibold text-[#5c1212]">{error}</p> : null}
+      {error ? <p role="alert" className="m-0 font-semibold text-[var(--danger)]">{error}</p> : null}
       <ul className="m-0 grid list-none gap-3 p-0">
         {findings.map((finding) => (
-          <li key={`${finding.ruleId}-${finding.line}`} className="border-2 border-[#3f3a34] bg-white p-3">
+          <li key={`${finding.ruleId}-${finding.line}`} className="card">
             <p className="m-0 font-semibold">
               Line {finding.line} · {finding.severity} · {finding.ruleId}
             </p>

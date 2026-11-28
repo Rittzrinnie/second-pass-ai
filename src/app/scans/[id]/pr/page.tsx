@@ -30,7 +30,7 @@ export default async function PullRequestPage({ params }: { params: Promise<{ id
   const label = prLabel(pr);
   return (
     <main>
-      <p className="m-0 inline-block border-2 border-[#1a1a1a] bg-[#f4d35e] px-2 py-1 font-bold text-[#1a1a1a]" data-testid="pr-label">
+      <p className="m-0 label-badge" data-testid="pr-label">
         {label.label}
       </p>
       <h1>
@@ -48,7 +48,7 @@ export default async function PullRequestPage({ params }: { params: Promise<{ id
         </p>
       ) : null}
       <ProductDisclaimer />
-      <pre className="whitespace-pre-wrap border-2 border-[#5c5346] bg-white p-3">{pr.body}</pre>
+      <pre className="whitespace-pre-wrap ev">{pr.body}</pre>
       {pr.previewHtml ? (
         <p>
           <Link href={`/scans/${scan.id}/pr/preview`}>Preview the patched shop</Link>

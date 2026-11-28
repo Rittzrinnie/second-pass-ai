@@ -1,28 +1,75 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DiffView } from "@/components/diff-view";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type { Issue, PullRequestRecord, Scan } from "@/lib/types";
+import type { Issue, PullRequestRecord, Scan, Severity } from "@/lib/types";
 import { formatCriterion } from "@/lib/wcag";
 import { fixLabel } from "@/lib/labels";
 
-function severityLabel(severity: Issue["severity"]): string {
+const SEVERITIES: Severity[] = ["critical", "serious", "moderate", "minor"];
+
+function severityLabel(severity: Severity): string {
   return severity.charAt(0).toUpperCase() + severity.slice(1);
 }
 
+/** Severity shown by shape and word, never colour alone. */
+export function SeverityTag({ severity }: { severity: Severity }) {
+  const path = { critical: "M6 1l5 9H1z", serious: "M6 1l5 5-5 5-5-5z", moderate: "M1 1h10v10H1z", minor: "M6 1a5 5 0 1 0 0.01 0z" }[severity];
+  return (
+    <span className={`sev ${severity}`}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+        <path d={path} fill="currentColor" />
+      </svg>
+      {severityLabel(severity)}
+    </span>
+  );
+}
+
+/**
+ * Findings workspace (DESIGN.md section 6): a filterable list on the left, the selected finding's
+ * evidence, impact, recommendation and approval on the right. All data and actions are the real scan
+ * and the existing approve, revise and pull request routes.
+ */
 export function IssueBoard({ scan }: { scan: Scan }) {
   const [issues, setIssues] = useState(scan.issues);
+  const [selectedId, setSelectedId] = useState(scan.issues[0]?.id ?? "");
+  const [severity, setSeverity] = useState<Severity | "all">("all");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState("all");
   const [pr, setPr] = useState<PullRequestRecord | null>(scan.pr);
   const [prError, setPrError] = useState("");
   const [prPending, setPrPending] = useState(false);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
   const approvedCount = issues.filter((issue) => issue.approvedVersionId).length;
+  const pages = [...new Set(issues.map((issue) => issue.pageUrl || scan.url))];
+  const counts = useMemo(() => {
+    const result: Record<Severity, number> = { critical: 0, serious: 0, moderate: 0, minor: 0 };
+    for (const issue of issues) result[issue.severity] += 1;
+    return result;
+  }, [issues]);
+  const filtered = issues.filter((issue) => {
+    if (severity !== "all" && issue.severity !== severity) return false;
+    if (page !== "all" && (issue.pageUrl || scan.url) !== page) return false;
+    if (query && !`${issue.help} ${issue.ruleId} ${issue.selector}`.toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  });
+  const selected = filtered.find((issue) => issue.id === selectedId) ?? filtered[0] ?? null;
 
   function replaceIssue(next: Issue) {
     setIssues((current) => current.map((issue) => (issue.id === next.id ? next : issue)));
+  }
+
+  function select(id: string) {
+    setSelectedId(id);
+    // On narrow screens the detail sits below the list, so move focus to it.
+    if (window.matchMedia("(max-width: 767px)").matches) requestAnimationFrame(() => detailHeading.current?.focus());
+  }
+
+  function clearFilters() {
+    setSeverity("all");
+    setQuery("");
+    setPage("all");
   }
 
   async function openPr() {
@@ -48,37 +95,110 @@ export function IssueBoard({ scan }: { scan: Scan }) {
   }
 
   return (
-    <div className="grid gap-8">
-      <p>
-        For each issue, Approve accepts the fix you are looking at. To change it, write in Add your own solution or notes and press Run. Nothing is added to a pull request until you approve it.
-      </p>
-      <ol className="m-0 grid list-none gap-8 p-0">
-        {issues.map((issue, index) => (
-          <li key={issue.id}>
-            <IssueCard issue={issue} number={index + 1} scanId={scan.id} onChange={replaceIssue} />
-          </li>
-        ))}
-      </ol>
-      <section aria-labelledby="pr-heading" className="grid gap-3 border-2 border-[#5c5346] bg-white p-4">
-        <h2 id="pr-heading">Pull request</h2>
+    <div>
+      <div className="fw">
+        <div className="fw-list">
+          <div className="fw-head">
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor="issue-query">Search findings</label>
+              <input id="issue-query" className="inp" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
+            <div className="filters" role="group" aria-label="Filter by severity">
+              <button type="button" className="fbtn" aria-pressed={severity === "all"} onClick={() => setSeverity("all")}>
+                All {issues.length}
+              </button>
+              {SEVERITIES.filter((item) => counts[item] > 0).map((item) => (
+                <button key={item} type="button" className="fbtn" aria-pressed={severity === item} onClick={() => setSeverity(item)}>
+                  {severityLabel(item)} {counts[item]}
+                </button>
+              ))}
+            </div>
+            {pages.length > 1 ? (
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor="page-filter">Page</label>
+                <select id="page-filter" className="inp" value={page} onChange={(event) => setPage(event.target.value)}>
+                  <option value="all">All pages</option>
+                  {pages.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            <p className="hint" role="status">
+              {filtered.length} of {issues.length} findings
+            </p>
+          </div>
+          {filtered.length === 0 ? (
+            <div style={{ padding: 16 }}>
+              <p className="hint" style={{ marginBottom: 12 }}>
+                No findings match these filters.
+              </p>
+              <button type="button" className="btn secondary sm" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <ul className="items" aria-label="Findings">
+              {filtered.map((issue) => (
+                <li key={issue.id}>
+                  <button type="button" className="item" aria-current={selected?.id === issue.id ? "true" : undefined} onClick={() => select(issue.id)}>
+                    <b>{issue.help}</b>
+                    <span className="meta">
+                      <SeverityTag severity={issue.severity} />
+                      <code>{issue.selector}</code>
+                    </span>
+                    {issue.approvedVersionId ? (
+                      <span className="meta">
+                        <span className="pill okp">Fix approved</span>
+                      </span>
+                    ) : issue.needsReview ? (
+                      <span className="meta">
+                        <span className="pill plan">Needs human review</span>
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="fw-detail">
+          {selected ? (
+            <IssueDetail key={selected.id} issue={selected} scan={scan} headingRef={detailHeading} onChange={replaceIssue} />
+          ) : (
+            <p>Select a finding to see its evidence.</p>
+          )}
+        </div>
+      </div>
+
+      <section aria-labelledby="pr-heading" className="card" style={{ marginTop: 24 }}>
+        <h2 id="pr-heading" style={{ fontSize: 20, lineHeight: "28px" }}>
+          Pull request
+        </h2>
         <p>
-          {approvedCount} approved {approvedCount === 1 ? "fix" : "fixes"}. Approved fixes are collected into one pull request. The live shop is not changed, and the base branch is not updated directly.
+          {approvedCount} approved {approvedCount === 1 ? "fix" : "fixes"}. Approved fixes are collected into one pull request. The live site is not
+          changed, and the base branch is not updated directly.
         </p>
-        <Button type="button" onClick={openPr} aria-busy={prPending}>
-          {pr ? "Update pull request" : "Open pull request"}
-        </Button>
+        <div className="actions" style={{ margin: "12px 0" }}>
+          <button type="button" className="btn primary" onClick={openPr} disabled={prPending} aria-busy={prPending}>
+            {prPending ? <span className="spin" aria-hidden="true" /> : null}
+            {pr ? "Update pull request" : "Open pull request"}
+          </button>
+        </div>
         {prError ? (
-          <p role="alert" className="m-0 font-semibold text-[#5c1212]">
+          <p role="alert" className="err">
             {prError}
           </p>
         ) : null}
-        <p aria-live="polite" className="m-0">
+        <p aria-live="polite" className="hint">
           {prPending ? "Preparing the pull request." : ""}
         </p>
         {pr ? (
-          <div className="grid gap-2">
-            <p className="m-0">{pr.note}</p>
-            <p className="m-0">
+          <div>
+            <p>{pr.note}</p>
+            <p>
               Branch <code>{pr.branch}</code>
               {pr.url ? (
                 <>
@@ -99,15 +219,15 @@ export function IssueBoard({ scan }: { scan: Scan }) {
   );
 }
 
-function IssueCard({
+function IssueDetail({
   issue,
-  number,
-  scanId,
+  scan,
+  headingRef,
   onChange,
 }: {
   issue: Issue;
-  number: number;
-  scanId: string;
+  scan: Scan;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
   onChange: (issue: Issue) => void;
 }) {
   const [viewId, setViewId] = useState(issue.versions[issue.versions.length - 1]?.id ?? "");
@@ -115,7 +235,6 @@ function IssueCard({
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [pending, setPending] = useState<"run" | "approve" | null>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const viewed = issue.versions.find((version) => version.id === viewId) ?? issue.versions[0];
   const approved = issue.approvedVersionId === viewed?.id;
   const titleId = `issue-${issue.id}-title`;
@@ -127,7 +246,7 @@ function IssueCard({
     setError("");
     setPending("approve");
     try {
-      const response = await fetch(`/api/scans/${scanId}/issues/${issue.id}/approve`, {
+      const response = await fetch(`/api/scans/${scan.id}/issues/${issue.id}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ versionId }),
@@ -138,11 +257,7 @@ function IssueCard({
         return;
       }
       onChange(data);
-      setStatus(
-        versionId
-          ? "Approved. This fix will be included when you open the pull request."
-          : "Approval removed. This fix will not be included.",
-      );
+      setStatus(versionId ? "Approved. This fix will be included when you open the pull request." : "Approval removed. This fix will not be included.");
     } catch {
       setError("Could not update approval.");
     } finally {
@@ -160,7 +275,7 @@ function IssueCard({
     setError("");
     setPending("run");
     try {
-      const response = await fetch(`/api/scans/${scanId}/issues/${issue.id}/revise`, {
+      const response = await fetch(`/api/scans/${scan.id}/issues/${issue.id}/revise`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notes: trimmed, baseVersionId: viewed?.id }),
@@ -184,159 +299,196 @@ function IssueCard({
   }
 
   if (!viewed) return null;
+  const label = fixLabel(viewed, issue);
 
   return (
-    <article aria-labelledby={titleId} aria-busy={pending !== null} className="grid gap-3 border-2 border-[#5c5346] bg-white p-4">
+    <article aria-labelledby={titleId} aria-busy={pending !== null}>
       <h2 id={titleId} ref={headingRef} tabIndex={-1}>
-        {number}. {issue.help}
+        {issue.help}
       </h2>
-      <dl className="m-0 grid gap-2">
-        <div>
-          <dt className="font-semibold">Severity</dt>
-          <dd className="m-0">{severityLabel(issue.severity)}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">WCAG</dt>
-          <dd className="m-0">{issue.wcag.length ? issue.wcag.map(formatCriterion).join(", ") : "Not mapped"}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Source</dt>
-          <dd className="m-0">{issue.source === "axe" ? "axe-core" : "Custom check"}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Element</dt>
-          <dd className="m-0">
-            <code>{issue.selector}</code>
-          </dd>
-        </div>
-      </dl>
-      {issue.screenshot ? (
-        <figure className="m-0">
-          {/* Data-URL crops from the scanner; the image optimizer cannot fetch them. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={issue.screenshot}
-            alt="Cropped screenshot of the affected element."
-            className="max-w-full border-2 border-[#5c5346]"
-          />
-          <figcaption>Crop of the element the check flagged.</figcaption>
-        </figure>
-      ) : (
-        <p>No screenshot crop for this element.</p>
-      )}
-      {issue.explanation.warning ? <p role="status">{issue.explanation.warning}</p> : null}
-      <section lang="en" aria-labelledby={`${issue.id}-en`}>
-        <h3 id={`${issue.id}-en`}>Explanation in English</h3>
-        <p>
-          <strong>What’s wrong. </strong>
-          {issue.explanation.en.what}
+      <div className="dmeta">
+        <SeverityTag severity={issue.severity} />
+        <span>{issue.wcag.length ? issue.wcag.map(formatCriterion).join(", ") : "WCAG criterion not mapped"}</span>
+        <span>{issue.source === "axe" ? "axe-core" : "Custom check"}</span>
+      </div>
+
+      <section className="card" aria-labelledby={`${issue.id}-evidence`}>
+        <h3 id={`${issue.id}-evidence`}>Evidence</h3>
+        <table className="vt">
+          <tbody>
+            <tr>
+              <th scope="row">Page</th>
+              <td>{issue.pageUrl || scan.url}</td>
+            </tr>
+            <tr>
+              <th scope="row">Element</th>
+              <td>
+                <code>{issue.selector}</code>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Rule</th>
+              <td>
+                <code>{issue.ruleId}</code>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Confidence</th>
+              <td>{issue.needsReview ? "Low: needs human review" : "High"}</td>
+            </tr>
+          </tbody>
+        </table>
+        {issue.screenshot ? (
+          <figure style={{ margin: "16px 0 0" }}>
+            {/* Data-URL crops from the scanner; the image optimizer cannot fetch them. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={issue.screenshot} alt="Cropped screenshot of the affected element." style={{ maxWidth: "100%", border: "1px solid var(--line)", borderRadius: 8 }} />
+            <figcaption className="hint">Crop of the element the check flagged.</figcaption>
+          </figure>
+        ) : (
+          <p className="hint" style={{ marginTop: 12 }}>
+            No screenshot crop for this element.
+          </p>
+        )}
+        <p className="flabel" style={{ margin: "16px 0 6px" }}>
+          Markup
         </p>
-        <p>
-          <strong>Who it affects. </strong>
-          {issue.explanation.en.who}
-        </p>
-        <p>
-          <strong>Why it matters under BFSG and the EAA. </strong>
-          {issue.explanation.en.why}
-        </p>
+        <pre className="ev" tabIndex={0} aria-label={`Markup of ${issue.selector}`}>
+          {issue.html}
+        </pre>
       </section>
-      <section lang="de" aria-labelledby={`${issue.id}-de`}>
-        <h3 id={`${issue.id}-de`}>Erklärung auf Deutsch</h3>
-        <p>
-          <strong>Was falsch ist. </strong>
-          {issue.explanation.de.what}
-        </p>
-        <p>
-          <strong>Wen es betrifft. </strong>
-          {issue.explanation.de.who}
-        </p>
-        <p>
-          <strong>Warum es nach BFSG und EAA wichtig ist. </strong>
-          {issue.explanation.de.why}
-        </p>
+
+      <section className="card" aria-labelledby={`${issue.id}-impact`}>
+        <h3 id={`${issue.id}-impact`}>User impact</h3>
+        {issue.explanation.warning ? <p role="status">{issue.explanation.warning}</p> : null}
+        <div lang="en">
+          <p>
+            <strong>What’s wrong. </strong>
+            {issue.explanation.en.what}
+          </p>
+          <p>
+            <strong>Who it affects. </strong>
+            {issue.explanation.en.who}
+          </p>
+          <p>
+            <strong>Why it matters under BFSG and the EAA. </strong>
+            {issue.explanation.en.why}
+          </p>
+        </div>
+        <h4 lang="de" className="flabel" style={{ margin: "16px 0 8px" }}>
+          Erklärung auf Deutsch
+        </h4>
+        <div lang="de">
+          <p>
+            <strong>Was falsch ist. </strong>
+            {issue.explanation.de.what}
+          </p>
+          <p>
+            <strong>Wen es betrifft. </strong>
+            {issue.explanation.de.who}
+          </p>
+          <p>
+            <strong>Warum es nach BFSG und EAA wichtig ist. </strong>
+            {issue.explanation.de.why}
+          </p>
+        </div>
       </section>
-      <section aria-labelledby={`${issue.id}-solution`}>
-        <h3 id={`${issue.id}-solution`}>Proposed solution</h3>
+
+      <section className="card" aria-labelledby={`${issue.id}-solution`}>
+        <h3 id={`${issue.id}-solution`}>Recommendation</h3>
+        <p data-testid="fix-label">
+          <span className="label-badge">{label.label}</span>
+          {label.detail}
+        </p>
         <p>{viewed.summary}</p>
         {viewed.warning ? <p role="status">{viewed.warning}</p> : null}
-        <p data-testid="fix-label">
-          <span className="mr-2 inline-block border-2 border-[#1a1a1a] bg-[#f4d35e] px-2 py-0.5 font-bold text-[#1a1a1a]">
-            {fixLabel(viewed, issue).label}
-          </span>
-          {fixLabel(viewed, issue).detail}
-        </p>
         <DiffView diff={viewed.diff} label={`Code diff for ${issue.help}`} />
-        <div className="mt-3 flex flex-wrap gap-3">
-          <Button
+      </section>
+
+      <section className="card" aria-labelledby={`${issue.id}-validation`}>
+        <h3 id={`${issue.id}-validation`}>Validation</h3>
+        <p>
+          <span className="pill fx">Not validated</span> This suggestion has not been re-tested. Run the check again after the change is live to see
+          whether the finding is gone.
+        </p>
+      </section>
+
+      <section className="card" aria-labelledby={`${issue.id}-actions`}>
+        <h3 id={`${issue.id}-actions`}>Next steps</h3>
+        <div className="actions">
+          <button
             type="button"
+            className="btn primary"
             aria-pressed={approved}
             aria-label={approved ? `Approved: ${issue.help}` : `Approve: ${issue.help}`}
             disabled={pending !== null}
             onClick={() => approve(viewed.id)}
           >
+            {pending === "approve" ? <span className="spin" aria-hidden="true" /> : null}
             {approved ? "Approved" : "Approve"}
-          </Button>
+          </button>
           {issue.approvedVersionId ? (
-            <Button type="button" variant="outline" disabled={pending !== null} onClick={() => approve(null)}>
+            <button type="button" className="btn secondary" disabled={pending !== null} onClick={() => approve(null)}>
               Remove approval
-            </Button>
+            </button>
           ) : null}
         </div>
-        <p>{approved ? "This version will go into the pull request." : "This version is not approved."}</p>
-      </section>
-      <section aria-labelledby={`${issue.id}-history`}>
-        <h3 id={`${issue.id}-history`}>Version history</h3>
-        <ol className="m-0 grid list-decimal gap-2 pl-5">
+        <p className="hint" style={{ marginTop: 8 }}>
+          {approved ? "This version will go into the pull request." : "This version is not approved. Nothing changes until you approve it."}
+        </p>
+
+        <h4 className="flabel" style={{ margin: "20px 0 8px" }} id={`${issue.id}-history`}>
+          Version history
+        </h4>
+        <ol className="versions" aria-labelledby={`${issue.id}-history`}>
           {issue.versions.map((version, index) => (
             <li key={version.id}>
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center underline"
-                aria-current={version.id === viewed.id ? "true" : undefined}
-                onClick={() => setViewId(version.id)}
-              >
+              <button type="button" aria-current={version.id === viewed.id ? "true" : undefined} onClick={() => setViewId(version.id)}>
                 {version.source === "proposed" ? "Proposed solution" : `Revision ${index}`} ({fixLabel(version, issue).label})
                 {issue.approvedVersionId === version.id ? " (approved)" : ""}
+                {version.notes ? <span className="hint"> Notes: {version.notes}</span> : null}
               </button>
-              {version.notes ? <span> Notes: {version.notes}</span> : null}
             </li>
           ))}
         </ol>
-      </section>
-      <form onSubmit={run} className="grid gap-2">
-        <Label htmlFor={notesId}>Add your own solution or notes</Label>
-        <Textarea
-          id={notesId}
-          name="notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-          aria-describedby={error ? `${hintId} ${errorId}` : hintId}
-          aria-invalid={error ? true : undefined}
-        />
-        <p id={hintId} className="m-0">
-          Run sends this note with the issue and the fix you are looking at. You can approve the new diff or edit again.
+
+        <form onSubmit={run} style={{ marginTop: 20 }}>
+          <div className="field">
+            <label htmlFor={notesId}>Add your own solution or notes</label>
+            <textarea
+              id={notesId}
+              name="notes"
+              className="inp"
+              rows={4}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+              aria-invalid={error ? true : undefined}
+            />
+            <p id={hintId} className="hint">
+              Run sends this note with the issue and the fix you are looking at. You can approve the new diff or edit again.
+            </p>
+            {error ? (
+              <p id={errorId} role="alert" className="err">
+                {error}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="submit"
+            className="btn secondary"
+            aria-label={pending === "run" ? `Running a revised fix for ${issue.help}` : `Run a revised fix for ${issue.help}`}
+            disabled={pending !== null}
+            aria-busy={pending === "run"}
+          >
+            {pending === "run" ? <span className="spin" aria-hidden="true" /> : null}
+            {pending === "run" ? "Running" : "Run"}
+          </button>
+        </form>
+        <p aria-live="polite" className="hint" style={{ marginTop: 8 }}>
+          {status}
         </p>
-        {error ? (
-          <p id={errorId} role="alert" className="m-0 font-semibold text-[#5c1212]">
-            {error}
-          </p>
-        ) : null}
-        <Button
-          type="submit"
-          aria-label={
-            pending === "run"
-              ? `Running a revised fix for ${issue.help}`
-              : `Run a revised fix for ${issue.help}`
-          }
-          disabled={pending !== null}
-          aria-busy={pending === "run"}
-        >
-          {pending === "run" ? "Running" : "Run"}
-        </Button>
-      </form>
-      <p aria-live="polite" className="m-0">
-        {status}
-      </p>
+      </section>
     </article>
   );
 }
