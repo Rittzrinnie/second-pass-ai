@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { performScan } from "@/lib/scan-service";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { ScanRedirectError, requestOrigin, resolveScanUrl } from "@/lib/url-safety";
+import { ScanRedirectError, requestOrigin } from "@/lib/url-safety";
+import { ScopeError, planScanScope, type ScopePlan } from "@/lib/scan-scope";
 import { BlockedUrlError } from "@/lib/net-guard";
 import { scanAccessToken } from "@/lib/access";
 import { withScanToken } from "@/lib/scan-auth";
@@ -22,24 +23,28 @@ export async function POST(req: Request) {
   if (!allowed) {
     return NextResponse.json({ error: "Scan rate limit reached. Try again later." }, { status: 429 });
   }
-  let body: { url?: string; pageLimit?: number };
+  let body: { url?: string; pageLimit?: number; scope?: string; urls?: unknown };
   try {
-    body = (await req.json()) as { url?: string; pageLimit?: number };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Send a JSON body with a url." }, { status: 400 });
   }
-  let url: string;
+  let plan: ScopePlan;
   try {
-    url = resolveScanUrl(body.url ?? "", requestOrigin(req));
+    plan = planScanScope(body, { signedIn: Boolean(session?.user?.id), origin: requestOrigin(req) });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Enter a URL." }, { status: 400 });
+    const status = error instanceof ScopeError && !session?.user?.id ? 403 : 400;
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Enter a URL." }, { status });
   }
   try {
     const scan = await performScan({
-      url,
+      url: plan.url,
       workspaceId: session?.workspaceId || null,
       userId: session?.user?.id || null,
-      pageLimit: body.pageLimit ?? 1,
+      // Anonymous scans are always one page; see planScanScope.
+      pageLimit: plan.pageLimit,
+      pages: plan.pages,
+      scope: plan.scope,
       kind: "public",
       appOrigin: requestOrigin(req),
     });

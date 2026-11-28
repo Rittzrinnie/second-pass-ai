@@ -62,7 +62,7 @@ export function SiteForm() {
         <Label htmlFor="site-schedule">Scan schedule</Label>
         <select
           id="site-schedule"
-          className="h-11 border-2 border-[#3f3a34] bg-white px-2 text-base"
+          className="inp text-base"
           value={schedule}
           onChange={(event) => setSchedule(event.target.value)}
         >
@@ -72,7 +72,7 @@ export function SiteForm() {
         </select>
       </div>
       {error ? (
-        <p role="alert" className="m-0 font-semibold text-[#5c1212]">
+        <p role="alert" className="m-0 font-semibold text-[var(--danger)]">
           {error}
         </p>
       ) : null}
@@ -168,7 +168,7 @@ export function SiteActions({ id }: { id: string }) {
         </Button>
       )}
       {error ? (
-        <p role="alert" className="m-0 w-full font-semibold text-[#5c1212]">
+        <p role="alert" className="m-0 w-full font-semibold text-[var(--danger)]">
           {error}
         </p>
       ) : null}

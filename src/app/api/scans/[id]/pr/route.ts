@@ -3,7 +3,8 @@ import { auth } from "@/auth";
 import { createPullRequest } from "@/lib/fix/pull-request";
 import { openConnectedPullRequest } from "@/lib/fix/repo-pr";
 import { getScan, getSite, savePullRequest } from "@/lib/persist";
-import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { EXPIRED, NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { isExpired } from "@/lib/retention";
 import { labelPullRequest } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!(await authorizeScanRequest(req, id))) return NextResponse.json(NOT_FOUND, { status: 404 });
   const scan = await getScan(id);
   if (!scan) return NextResponse.json(NOT_FOUND, { status: 404 });
+  if (scan && isExpired(scan.expiresAt)) return NextResponse.json(EXPIRED, { status: 410 });
   try {
     const site = scan.siteId ? await getSite(scan.siteId) : null;
     const pr =

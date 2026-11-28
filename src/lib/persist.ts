@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   explanationCache,
@@ -13,6 +13,7 @@ import {
   workspaces,
 } from "@/db/schema";
 import { shortId } from "@/lib/ids";
+import { retentionExpiry } from "@/lib/retention";
 import type { Explanation, Issue, PullRequestRecord, Scan, Schedule } from "@/lib/types";
 
 type SiteRow = typeof sites.$inferSelect;
@@ -126,6 +127,29 @@ export async function userCanAccessSite(userId: string, siteId: string) {
   return membership[0] ? { ...site, role: membership[0].role } : null;
 }
 
+/**
+ * Issue ids are a hash of rule and selector, so the same finding has the same id in every scan
+ * (that is what scan-to-scan diffs compare). The issue table's primary key is global, so rows are
+ * stored as "<scanId>_<issueId>"; otherwise a second scan of the same page fails on a duplicate key.
+ * Rows written before this change use the bare issue id and are still read and updated.
+ */
+function issueRowId(scanId: string, issueId: string) {
+  return `${scanId}_${issueId}`;
+}
+
+function appIssueId(scanId: string, rowId: string) {
+  return rowId.startsWith(`${scanId}_`) ? rowId.slice(scanId.length + 1) : rowId;
+}
+
+async function findIssueRowId(scanId: string, issueId: string): Promise<string | null> {
+  const rows = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(and(eq(issues.scanId, scanId), or(eq(issues.id, issueRowId(scanId, issueId)), eq(issues.id, issueId))))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}
+
 export async function saveScan(scan: Scan, meta: { workspaceId: string | null; userId: string | null; kind: string }) {
   await db.insert(scans).values({
     id: scan.id,
@@ -138,6 +162,10 @@ export async function saveScan(scan: Scan, meta: { workspaceId: string | null; u
     createdAt: new Date(scan.createdAt),
     error: scan.error ?? null,
     pr: scan.pr,
+    expiresAt: scan.expiresAt ? new Date(scan.expiresAt) : retentionExpiry(new Date(scan.createdAt)),
+    tokensUsed: scan.tokensUsed ?? 0,
+    reportDownloads: 0,
+    scope: scan.scope ?? "page",
   });
   const pages = new Map<string, number>();
   for (const issue of scan.issues) {
@@ -154,8 +182,9 @@ export async function saveScan(scan: Scan, meta: { workspaceId: string | null; u
     })),
   );
   for (const issue of scan.issues) {
+    const rowId = issueRowId(scan.id, issue.id);
     await db.insert(issues).values({
-      id: issue.id,
+      id: rowId,
       scanId: scan.id,
       pageUrl: issue.pageUrl || scan.url,
       ruleId: issue.ruleId,
@@ -176,8 +205,8 @@ export async function saveScan(scan: Scan, meta: { workspaceId: string | null; u
     if (issue.versions.length) {
       await db.insert(fixVersions).values(
         issue.versions.map((version) => ({
-          id: `${issue.id}_${version.id}`,
-          issueId: issue.id,
+          id: `${rowId}_${version.id}`,
+          issueId: rowId,
           source: version.source,
           origin: version.origin,
           createdAt: new Date(version.createdAt),
@@ -204,7 +233,7 @@ export async function getScan(id: string): Promise<Scan | null> {
     ? await db.select().from(fixVersions).where(inArray(fixVersions.issueId, issueRows.map((issue) => issue.id)))
     : [];
   const mapped: Issue[] = issueRows.map((issue) => ({
-    id: issue.id,
+    id: appIssueId(id, issue.id),
     ruleId: issue.ruleId,
     source: issue.source as Issue["source"],
     wcag: issue.wcag as string[],
@@ -248,20 +277,51 @@ export async function getScan(id: string): Promise<Scan | null> {
     error: scan.error ?? undefined,
     issues: mapped,
     pr: (scan.pr as PullRequestRecord | null) ?? null,
+    expiresAt: scan.expiresAt ? scan.expiresAt.toISOString() : null,
+    tokensUsed: scan.tokensUsed,
+    reportDownloads: scan.reportDownloads,
+    scope: scan.scope as Scan["scope"],
   };
 }
 
-export async function updateIssue(scanId: string, issueId: string, patch: Partial<typeof issues.$inferInsert>) {
-  await db.update(issues).set(patch).where(and(eq(issues.id, issueId), eq(issues.scanId, scanId)));
+/** Counts one report download (HTML or PDF). */
+export async function countReportDownload(scanId: string) {
+  await db
+    .update(scans)
+    .set({ reportDownloads: sql`${scans.reportDownloads} + 1` })
+    .where(eq(scans.id, scanId));
 }
 
-export async function replaceIssueVersions(issueId: string, versions: Issue["versions"]) {
-  await db.delete(fixVersions).where(eq(fixVersions.issueId, issueId));
+/** Adds AI tokens used after the scan, for example by a revision. */
+export async function addScanTokens(scanId: string, tokens: number) {
+  if (tokens <= 0) return;
+  await db
+    .update(scans)
+    .set({ tokensUsed: sql`${scans.tokensUsed} + ${tokens}` })
+    .where(eq(scans.id, scanId));
+}
+
+/** Deletes scans past their retention date. Pages, issues and fix versions go with them (ON DELETE CASCADE). */
+export async function deleteExpiredScans(now = new Date()): Promise<number> {
+  const deleted = await db.delete(scans).where(lte(scans.expiresAt, now)).returning({ id: scans.id });
+  return deleted.length;
+}
+
+export async function updateIssue(scanId: string, issueId: string, patch: Partial<typeof issues.$inferInsert>) {
+  const rowId = await findIssueRowId(scanId, issueId);
+  if (!rowId) return;
+  await db.update(issues).set(patch).where(and(eq(issues.id, rowId), eq(issues.scanId, scanId)));
+}
+
+export async function replaceIssueVersions(scanId: string, issueId: string, versions: Issue["versions"]) {
+  const rowId = await findIssueRowId(scanId, issueId);
+  if (!rowId) return;
+  await db.delete(fixVersions).where(eq(fixVersions.issueId, rowId));
   if (!versions.length) return;
   await db.insert(fixVersions).values(
     versions.map((version) => ({
-      id: `${issueId}_${version.id}`,
-      issueId,
+      id: `${rowId}_${version.id}`,
+      issueId: rowId,
       source: version.source,
       origin: version.origin,
       createdAt: new Date(version.createdAt),
@@ -297,7 +357,12 @@ export async function writeExplanationCache(cache: Record<string, Explanation>) 
 }
 
 export async function listWorkspaceScans(workspaceId: string) {
-  return db.select().from(scans).where(eq(scans.workspaceId, workspaceId)).orderBy(desc(scans.createdAt));
+  // Expired scans are hidden at once, even before the daily cleanup deletes them.
+  return db
+    .select()
+    .from(scans)
+    .where(and(eq(scans.workspaceId, workspaceId), sql`(${scans.expiresAt} is null or ${scans.expiresAt} > now())`))
+    .orderBy(desc(scans.createdAt));
 }
 
 export async function dueSites(now: Date) {

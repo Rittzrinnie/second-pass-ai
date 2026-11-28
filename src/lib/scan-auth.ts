@@ -4,6 +4,7 @@ import type { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { memberships, scans } from "@/db/schema";
+import { EXPIRED_MESSAGE } from "@/lib/retention";
 import {
   SCAN_COOKIE_MAX_AGE,
   SCAN_TOKEN_HEADER,
@@ -64,3 +65,4 @@ export function withScanToken(response: NextResponse, scanId: string) {
 }
 
 export const NOT_FOUND = { error: "Scan not found." };
+export const EXPIRED = { error: EXPIRED_MESSAGE, code: "expired" };

@@ -34,8 +34,8 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
       {score !== null ? <p>Latest screening score: {score}. This score is not a conformance result.</p> : <p>No scans yet.</p>}
       <h2>Verify ownership</h2>
       <p>Add this meta tag to the site homepage, or publish this DNS TXT record on the host, then check.</p>
-      <pre className="overflow-auto border-2 border-[#3f3a34] bg-white p-3">{metaTag(site.verificationToken)}</pre>
-      <pre className="overflow-auto border-2 border-[#3f3a34] bg-white p-3">{dnsValue(site.verificationToken)}</pre>
+      <pre className="ev">{metaTag(site.verificationToken)}</pre>
+      <pre className="ev">{dnsValue(site.verificationToken)}</pre>
       <SiteActions id={site.id} />
       <h2>Latest comparison</h2>
       {!diff || !latest ? <p>No scans yet.</p> : diff.firstScan ? <p>First scan. {latest.issues.length} issues.</p> : (

@@ -80,6 +80,13 @@ export type Scan = {
   error?: string;
   issues: Issue[];
   pr: PullRequestRecord | null;
+  /** When the scan and its report are deleted (retention). Null only for rows from before migration 0002. */
+  expiresAt?: string | null;
+  /** AI tokens reported by the xAI API for this scan's explanations and revisions. 0 for rule checks only. */
+  tokensUsed?: number;
+  /** HTML and PDF report downloads. */
+  reportDownloads?: number;
+  scope?: "page" | "site" | "selected";
 };
 
 export type Site = {

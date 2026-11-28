@@ -49,7 +49,7 @@ export function ConnectForm() {
       </div>
       <div className="grid gap-1">
         <Label htmlFor="schedule">Schedule</Label>
-        <select id="schedule" name="schedule" className="h-11 border-2 border-[#3f3a34] bg-white px-2" defaultValue="weekly">
+        <select id="schedule" name="schedule" className="inp" defaultValue="weekly">
           <option value="daily">Daily</option>
           <option value="weekly">Weekly</option>
           <option value="on_deploy">On deploy</option>
@@ -67,7 +67,7 @@ export function ConnectForm() {
         <input id="cookies" name="cookies" type="checkbox" />
         Dismiss a cookie banner before scanning
       </label>
-      {error ? <p role="alert" className="m-0 font-semibold text-[#5c1212]">{error}</p> : null}
+      {error ? <p role="alert" className="m-0 font-semibold text-[var(--danger)]">{error}</p> : null}
       <Button type="submit" disabled={pending}>{pending ? "Saving" : "Add site"}</Button>
     </form>
   );

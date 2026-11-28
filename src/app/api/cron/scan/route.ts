@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { diffIssues } from "@/lib/sites/scan-diff";
 import { cronAuthorized } from "@/lib/sites/schedule";
-import { dueSites, listWorkspaceScans } from "@/lib/persist";
+import { deleteExpiredScans, dueSites, listWorkspaceScans } from "@/lib/persist";
 import { performScan } from "@/lib/scan-service";
 import { notifyNewIssues } from "@/lib/notify";
 import { db } from "@/db";
@@ -21,6 +21,8 @@ async function run(req: Request) {
   ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  // Retention: delete scans past their expiry date before scanning anything new.
+  const expiredDeleted = await deleteExpiredScans(new Date()).catch(() => null);
   const due = await dueSites(new Date());
   const scanned = [];
   const failed = [];
@@ -50,7 +52,7 @@ async function run(req: Request) {
       failed.push({ siteId: site.id, error: error instanceof Error ? error.message : "The scan failed." });
     }
   }
-  return NextResponse.json({ scanned, failed });
+  return NextResponse.json({ scanned, failed, expiredDeleted });
 }
 
 export function GET(req: Request) {
