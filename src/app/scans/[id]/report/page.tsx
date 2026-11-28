@@ -8,6 +8,8 @@ import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
 import type { Issue } from "@/lib/types";
 import { formatCriterion } from "@/lib/wcag";
+import { ExpiredScan } from "@/components/expired-scan";
+import { isExpired } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Screening report" };
@@ -23,6 +25,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   if (!(await authorizeScanPage(id))) notFound();
   const scan = await getScan(id);
   if (!scan) notFound();
+  if (scan && isExpired(scan.expiresAt)) return <ExpiredScan />;
   const counts = { critical: 0, serious: 0, moderate: 0, minor: 0 };
   for (const issue of scan.issues) counts[issue.severity] += 1;
   const shown = scan.issues.slice(0, 12);

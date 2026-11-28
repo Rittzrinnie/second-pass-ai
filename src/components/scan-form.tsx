@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MAX_SELECTED_PAGES } from "@/lib/scan-scope-limits";
+import { RETENTION_DAYS } from "@/lib/retention";
 
 /**
  * Website Check form. Calls the existing POST /api/scan with { url } only.
@@ -13,7 +15,11 @@ export function ScanForm({ grok, signedIn }: { grok: boolean; signedIn: boolean 
   const [url, setUrl] = useState("/demo/lindenmarkt");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [scope, setScope] = useState<"page" | "selected">("page");
+  const [pagesText, setPagesText] = useState("");
+  const [pagesError, setPagesError] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const pagesInput = useRef<HTMLTextAreaElement>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,12 +29,22 @@ export function ScanForm({ grok, signedIn }: { grok: boolean; signedIn: boolean 
       input.current?.focus();
       return;
     }
+    setPagesError("");
+    const urls = pagesText
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (scope === "selected" && (urls.length === 0 || urls.length > MAX_SELECTED_PAGES)) {
+      setPagesError(`List between 1 and ${MAX_SELECTED_PAGES} pages, one per line.`);
+      pagesInput.current?.focus();
+      return;
+    }
     setPending(true);
     try {
       const response = await fetch("/api/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify(scope === "selected" ? { url, scope, urls } : { url }),
       });
       const data = (await response.json()) as { id?: string; error?: string };
       if (!response.ok || !data.id) {
@@ -76,7 +92,7 @@ export function ScanForm({ grok, signedIn }: { grok: boolean; signedIn: boolean 
       <fieldset className="opts">
         <legend>Scope</legend>
         <label className="opt">
-          <input type="radio" name="scope" value="page" defaultChecked disabled={pending} />
+          <input type="radio" name="scope" value="page" checked={scope === "page"} onChange={() => setScope("page")} disabled={pending} />
           <span>
             <b>This page only</b>
             <span>One page, desktop viewport 1280 × 900.</span>
@@ -94,15 +110,51 @@ export function ScanForm({ grok, signedIn }: { grok: boolean; signedIn: boolean 
           </span>
         </label>
         <label className="opt">
-          <input type="radio" name="scope" value="selected" disabled aria-describedby="scope-sel-why" />
+          <input
+            type="radio"
+            name="scope"
+            value="selected"
+            checked={scope === "selected"}
+            onChange={() => setScope("selected")}
+            disabled={pending || !signedIn}
+            aria-describedby="scope-sel-why"
+          />
           <span>
             <b>
-              Selected pages <span className="pill plan">Planned</span>
+              Selected pages {signedIn ? null : <span className="pill plan">Sign in</span>}
             </b>
-            <span id="scope-sel-why">Choosing individual pages is not available yet.</span>
+            <span id="scope-sel-why">
+              {signedIn ? `Up to ${MAX_SELECTED_PAGES} pages on the same site.` : <>Up to {MAX_SELECTED_PAGES} pages on the same site. <Link href="/sign-in">Sign in</Link> to choose pages.</>}
+            </span>
           </span>
         </label>
       </fieldset>
+
+      {scope === "selected" ? (
+        <div className="field">
+          <label htmlFor="scan-pages">Pages to scan</label>
+          <textarea
+            ref={pagesInput}
+            id="scan-pages"
+            className="inp"
+            rows={5}
+            value={pagesText}
+            onChange={(event) => setPagesText(event.target.value)}
+            aria-describedby={pagesError ? "scan-pages-hint scan-pages-error" : "scan-pages-hint"}
+            aria-invalid={pagesError ? true : undefined}
+            disabled={pending}
+            placeholder={"/checkout\n/cart"}
+          />
+          <p id="scan-pages-hint" className="hint">
+            One full URL or path per line, on the same site as the address above. The address above is not scanned unless you list it.
+          </p>
+          {pagesError ? (
+            <p id="scan-pages-error" role="alert" className="err">
+              {pagesError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="callout">
         <h2>Limits and privacy</h2>
@@ -114,7 +166,7 @@ export function ScanForm({ grok, signedIn }: { grok: boolean; signedIn: boolean 
               ? "Explanations are requested from Grok. If that call fails, saved explanations are used."
               : "Explanations and suggested fixes come from saved templates. No AI model is called."}
           </li>
-          <li>Results are saved so you can open them again. Automatic deletion after a set period is not in place yet.</li>
+          <li>Results and reports are kept for {RETENTION_DAYS} days after the scan, then deleted. Download a report to keep a copy.</li>
         </ul>
       </div>
 

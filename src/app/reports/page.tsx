@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { HistoryTable } from "@/components/history-table";
 import { listWorkspaceScans } from "@/lib/persist";
+import { RETENTION_DAYS } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reports" };
@@ -13,7 +14,10 @@ export default async function ReportsPage() {
   return (
     <main>
       <h1 className="page-title">Reports</h1>
-      <p className="sub">Every scan in your workspace, newest first. Each report is generated fresh when you download it.</p>
+      <p className="sub">
+        Every scan in your workspace, newest first. Results and reports are kept for {RETENTION_DAYS} days after each scan, then deleted. Download
+        reports you want to keep.
+      </p>
       {!session?.user ? (
         <div className="empty">
           <h2>Sign in to see your history</h2>
@@ -39,7 +43,7 @@ export default async function ReportsPage() {
           </Link>
         </div>
       ) : (
-        <HistoryTable rows={rows} caption="Previous scans. Retention period, token usage and download counts are not recorded yet." />
+        <HistoryTable rows={rows} caption={`Previous scans. Results are kept for ${RETENTION_DAYS} days from the scan date. Tokens count AI-drafted explanations and revisions only; rule checks use none.`} />
       )}
     </main>
   );

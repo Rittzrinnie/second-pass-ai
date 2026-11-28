@@ -2,6 +2,7 @@ import { discoverUrls } from "@/lib/crawl";
 import { explainFinding } from "@/lib/explain/explain";
 import { patchIdFor, PATCHES } from "@/lib/fix/lindenmarkt";
 import { issueId, shortId } from "@/lib/ids";
+import { measureTokens } from "@/lib/explain/grok";
 import { readExplanationCache, saveScan, touchSiteScan, writeExplanationCache } from "@/lib/persist";
 import { scanUrl, type ScanOptions } from "@/lib/scanner/scan";
 import { addInterval } from "@/lib/sites/schedule";
@@ -39,17 +40,24 @@ export async function performScan(input: {
   workspaceId?: string | null;
   userId?: string | null;
   pageLimit?: number;
+  /** An explicit list of pages (selected-pages scope). When set, nothing is crawled. */
+  pages?: string[];
+  scope?: Scan["scope"];
   schedule?: Schedule;
   kind?: string;
 } & ScanOptions): Promise<Scan> {
   const createdAt = new Date().toISOString();
   const limit = Math.min(Math.max(input.pageLimit ?? 1, 1), 50);
-  const pages = limit === 1 ? [input.url] : await discoverUrls(input.url, limit);
+  const pages = input.pages?.length ? input.pages.slice(0, 50) : limit === 1 ? [input.url] : await discoverUrls(input.url, limit);
+  let tokensUsed = 0;
   const cache = await readExplanationCache().catch(() => ({} as Record<string, Explanation>));
   const issues: Issue[] = [];
   for (const pageUrl of pages) {
     const { findings, screenshots } = await scanUrl(pageUrl, input);
-    const explanations = await Promise.all(findings.map((finding) => explainFinding(finding, cache)));
+    const { result: explanations, tokens } = await measureTokens(() =>
+      Promise.all(findings.map((finding) => explainFinding(finding, cache))),
+    );
+    tokensUsed += tokens;
     findings.forEach((finding, index) => {
       const patchKey = patchIdFor(finding);
       const needsReview = !patchKey;
@@ -82,6 +90,8 @@ export async function performScan(input: {
     status: "complete",
     issues,
     pr: null,
+    tokensUsed,
+    scope: input.scope ?? (input.pages?.length ? "selected" : pages.length > 1 || input.siteId ? "site" : "page"),
   };
   await writeExplanationCache(cache).catch(() => undefined);
   await saveScan(scan, {

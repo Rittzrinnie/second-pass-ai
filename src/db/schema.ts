@@ -128,6 +128,10 @@ export const scans = pgTable("scan", {
   createdAt: timestamp("created_at", { mode: "date" }).notNull(),
   error: text("error"),
   pr: jsonb("pr"),
+  expiresAt: timestamp("expires_at", { mode: "date" }),
+  tokensUsed: integer("tokens_used").notNull().default(0),
+  reportDownloads: integer("report_downloads").notNull().default(0),
+  scope: text("scope").notNull().default("page"),
 });
 
 export const scanPages = pgTable("scan_page", {

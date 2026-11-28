@@ -6,6 +6,8 @@ import { ProductDisclaimer } from "@/components/product-disclaimer";
 import { prLabel } from "@/lib/labels";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
+import { ExpiredScan } from "@/components/expired-scan";
+import { isExpired } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pull request" };
@@ -15,6 +17,7 @@ export default async function PullRequestPage({ params }: { params: Promise<{ id
   if (!(await authorizeScanPage(id))) notFound();
   const scan = await getScan(id);
   if (!scan) notFound();
+  if (scan && isExpired(scan.expiresAt)) return <ExpiredScan />;
   if (!scan.pr) {
     return (
       <main>

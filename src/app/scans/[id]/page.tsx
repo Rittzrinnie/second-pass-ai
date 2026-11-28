@@ -5,6 +5,8 @@ import { IssueBoard } from "@/components/issue-board";
 import { ProductDisclaimer } from "@/components/product-disclaimer";
 import { getScan } from "@/lib/persist";
 import { authorizeScanPage } from "@/lib/scan-auth";
+import { ExpiredScan } from "@/components/expired-scan";
+import { daysLeft, isExpired } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Scan results" };
@@ -16,6 +18,7 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
   if (!(await authorizeScanPage(id))) notFound();
   const scan = await getScan(id);
   if (!scan) notFound();
+  if (scan && isExpired(scan.expiresAt)) return <ExpiredScan />;
   const counts = { critical: 0, serious: 0, moderate: 0, minor: 0 };
   for (const issue of scan.issues) counts[issue.severity] += 1;
   const pages = new Set(scan.issues.map((issue) => issue.pageUrl || scan.url)).size || 1;
@@ -38,6 +41,11 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
         <span>
           {pages} {pages === 1 ? "page" : "pages"} scanned
         </span>
+        {scan.expiresAt ? (
+          <span>
+            Kept until {when.format(new Date(scan.expiresAt))} ({daysLeft(scan.expiresAt)} days)
+          </span>
+        ) : null}
         <span className="row" style={{ marginLeft: "auto" }}>
           <Link className="btn secondary sm" href={`/scans/${scan.id}/report`}>
             One-page report

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { reportHtml } from "@/lib/report/render";
 import { launchBrowser } from "@/lib/scanner/scan";
-import { getScan } from "@/lib/persist";
-import { NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { countReportDownload, getScan } from "@/lib/persist";
+import { EXPIRED, NOT_FOUND, authorizeScanRequest } from "@/lib/scan-auth";
+import { isExpired } from "@/lib/retention";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!(await authorizeScanRequest(req, id))) return NextResponse.json(NOT_FOUND, { status: 404 });
   const scan = await getScan(id);
   if (!scan) return NextResponse.json(NOT_FOUND, { status: 404 });
+  if (scan && isExpired(scan.expiresAt)) return NextResponse.json(EXPIRED, { status: 410 });
   const browser = await launchBrowser();
   const context = await browser.newContext();
   try {
@@ -25,6 +27,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       printBackground: true,
       margin: { top: "12mm", bottom: "12mm", left: "12mm", right: "12mm" },
     });
+    await countReportDownload(id).catch(() => undefined);
     return new NextResponse(Buffer.from(pdf), {
       headers: {
         "Content-Type": "application/pdf",

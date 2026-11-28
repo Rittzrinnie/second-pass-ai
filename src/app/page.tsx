@@ -325,7 +325,7 @@ export default function LandingPage() {
               <li>A contrast check tests contrast only, not the whole page.</li>
               <li>Alt text quality and untested keyboard paths always need manual review.</li>
               <li>Public sites are evaluated read-only, without any provider connection.</li>
-              <li>Scan results are saved so you can open them again. A fixed retention period is not set yet.</li>
+              <li>Scan results and reports are kept for 30 days, then deleted. Download a report to keep a copy.</li>
             </ul>
           </div>
         </div>
